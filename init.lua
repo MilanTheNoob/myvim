@@ -523,6 +523,50 @@ do
   vim.keymap.set('n', '<leader>sc', builtin.commands, { desc = '[S]earch [C]ommands' })
   vim.keymap.set('n', '<leader><leader>', builtin.buffers, { desc = '[ ] Find existing buffers' })
 
+  local function blank_matching_lines()
+    vim.ui.input({
+      prompt = 'Blank lines matching: ',
+    }, function(pattern)
+      if not pattern or pattern == '' then
+        return
+      end
+
+      vim.w.previous_conceallevel = vim.wo.conceallevel
+      vim.w.previous_concealcursor = vim.wo.concealcursor
+
+      vim.cmd 'silent! syntax clear TemporaryBlank'
+
+      local escaped = vim.fn.escape(pattern, '/')
+      vim.cmd(
+        'syntax match TemporaryBlank /^.*\\%('
+          .. escaped
+          .. '\\).*$/ conceal'
+      )
+
+      vim.wo.conceallevel = 3
+      vim.wo.concealcursor = 'nvic'
+    end)
+  end
+
+  local function restore_blanked_lines()
+    vim.cmd 'silent! syntax clear TemporaryBlank'
+
+    vim.wo.conceallevel = vim.w.previous_conceallevel or 0
+    vim.wo.concealcursor = vim.w.previous_concealcursor or ''
+  end
+
+  vim.keymap.set('n', '<leader>lb', blank_matching_lines, {
+    desc = '[L]ines [B]lank matching',
+  })
+
+  vim.keymap.set('n', '<leader>lr', restore_blanked_lines, {
+    desc = '[L]ines [R]estore',
+  })
+
+  vim.keymap.set('n', '<leader>sH', vim.lsp.buf.hover, {
+    desc = '[S]how symbol [H]elp',
+  })
+
    vim.keymap.set('n', '<leader>td', function()
     vim.opt.background = 'dark'
     vim.cmd.colorscheme 'tokyonight-night'
