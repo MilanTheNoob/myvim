@@ -513,7 +513,7 @@ do
   local builtin = require 'telescope.builtin'
   vim.keymap.set('n', '<leader>sh', builtin.help_tags, { desc = '[S]earch [H]elp' })
   vim.keymap.set('n', '<leader>sk', builtin.keymaps, { desc = '[S]earch [K]eymaps' })
-  vim.keymap.set('n', '<leader>sf', builtin.find_files, { desc = '[S]earch [F]iles' })
+--  vim.keymap.set('n', '<leader>sf', builtin.find_files, { desc = '[S]earch [F]iles' })
   vim.keymap.set('n', '<leader>ss', builtin.builtin, { desc = '[S]earch [S]elect Telescope' })
   vim.keymap.set({ 'n', 'v' }, '<leader>sw', builtin.grep_string, { desc = '[S]earch current [W]ord' })
   vim.keymap.set('n', '<leader>sg', builtin.live_grep, { desc = '[S]earch by [G]rep' })
@@ -522,6 +522,84 @@ do
   vim.keymap.set('n', '<leader>s.', builtin.oldfiles, { desc = '[S]earch Recent Files ("." for repeat)' })
   vim.keymap.set('n', '<leader>sc', builtin.commands, { desc = '[S]earch [C]ommands' })
   vim.keymap.set('n', '<leader><leader>', builtin.buffers, { desc = '[ ] Find existing buffers' })
+
+   vim.keymap.set('n', '<leader>td', function()
+    vim.opt.background = 'dark'
+    vim.cmd.colorscheme 'tokyonight-night'
+  end, {
+    desc = '[T]heme [D]ark',
+  })
+
+  vim.keymap.set('n', '<leader>tl', function()
+    vim.opt.background = 'light'
+    vim.cmd.colorscheme 'tokyonight-day'
+  end, {
+    desc = '[T]heme [L]ight',
+  }) 
+
+  vim.keymap.set('n', '<leader>e', '<cmd>Explore<CR>', {
+    desc = '[E]xplore files',
+  })
+
+  vim.keymap.set('n', '<leader>ve', '<cmd>Vexplore<CR>', {
+    desc = '[V]ertical [E]xplore files',
+  })
+
+  vim.keymap.set('n', '<leader>rr', function()
+    vim.cmd.source(vim.env.MYVIMRC)
+    print 'Config reloaded'
+  end, { desc = '[R]eload config' })
+
+  local function fold_exact_level(target_level)
+    local original_cursor = vim.api.nvim_win_get_cursor(0)
+
+    -- Begin with every fold open
+    vim.cmd.normal { args = { 'zR' }, bang = true }
+
+    -- Work upwards so closing folds does not disrupt later line positions
+    for line = vim.api.nvim_buf_line_count(0), 1, -1 do
+      local current_level = vim.fn.foldlevel(line)
+      local previous_level = line > 1 and vim.fn.foldlevel(line - 1) or 0
+
+      if current_level == target_level and current_level > previous_level then
+        vim.api.nvim_win_set_cursor(0, { line, 0 })
+        vim.cmd.normal { args = { 'zc' }, bang = true }
+      end
+    end
+
+    vim.api.nvim_win_set_cursor(0, original_cursor)
+  end
+
+  for level = 1, 5 do
+    vim.keymap.set('n', '<leader>f' .. level, function()
+      fold_exact_level(level)
+    end, {
+      desc = 'Fold exactly level ' .. level,
+    })
+  end
+
+  vim.keymap.set('n', '<leader>sf', function()
+  builtin.find_files {
+    file_ignore_patterns = {
+      'node_modules/',
+      '%.git/',
+      'dist/',
+      'build/',
+      '%.lock$',
+      '__pycache__',
+      'logs',
+    },
+  }
+  end, { desc = '[S]earch [F]iles' })
+
+  vim.keymap.set('n', '<leader>ws', '<cmd>mksession! Session.vim<CR>',
+    { desc = '[W]orkspace [S]ave' })
+
+  vim.keymap.set('n', '<leader>wl', '<cmd>source Session.vim<CR>',
+    { desc = '[W]orkspace [L]oad' })
+
+  vim.keymap.set('n', '<leader>wr', '<cmd>source $MYVIMRC<CR>',
+    { desc = '[W]orkspace [R]eload config' })
 
   -- Add Telescope-based LSP pickers when an LSP attaches to a buffer.
   -- If you later switch picker plugins, this is where to update these mappings.
@@ -808,7 +886,7 @@ do
     },
   }
 
-  vim.keymap.set({ 'n', 'v' }, '<leader>f', function() require('conform').format { async = true } end, { desc = '[F]ormat buffer' })
+  vim.keymap.set({ 'n', 'v' }, '<leader>fc', function() require('conform').format { async = true } end, { desc = '[F]ormat buffer [c]onform' })
   vim.keymap.set('i', '<C-h>', '<C-w>', { desc = 'Delete previous word' })
 end
 
@@ -923,7 +1001,6 @@ do
     -- For more info on folds see `:help folds`
     -- vim.wo.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
     -- vim.wo.foldmethod = 'expr'
-
     -- Check if treesitter indentation is available for this language, and if so enable it
     -- in case there is no indent query, the indentexpr will fallback to the vim's built in one
     local has_indent_query = vim.treesitter.query.get(language, 'indents') ~= nil
@@ -955,6 +1032,51 @@ do
     end,
   })
 end
+
+do
+  vim.opt.foldmethod = 'expr'
+  vim.opt.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+  vim.opt.foldenable = true
+  vim.opt.foldlevel = 99
+  vim.opt.foldlevelstart = 99
+
+  vim.opt.viewoptions = {
+    'cursor',
+    'folds',
+  }
+
+  local fold_group = vim.api.nvim_create_augroup('remember_folds', {
+    clear = true,
+  })
+
+  vim.api.nvim_create_autocmd('BufWinLeave', {
+    group = fold_group,
+    pattern = '*',
+    callback = function()
+      if vim.bo.buftype == '' then
+        vim.cmd 'silent! mkview'
+      end
+    end,
+  })
+
+  vim.api.nvim_create_autocmd('BufWinEnter', {
+    group = fold_group,
+    pattern = '*',
+    callback = function()
+      if vim.bo.buftype ~= '' then
+        return
+      end
+
+      vim.cmd 'silent! loadview'
+
+      -- Ensure an old view cannot restore manual folding
+      vim.wo.foldmethod = 'expr'
+      vim.wo.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+      vim.wo.foldenable = true
+    end,
+  })
+end 
+
 
 -- ============================================================
 -- SECTION 10: OPTIONAL EXAMPLES / NEXT STEPS
