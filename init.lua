@@ -632,6 +632,7 @@ do
       '%.lock$',
       '__pycache__',
       'logs',
+      'venv',
     },
   }
   end, { desc = '[S]earch [F]iles' })
@@ -885,6 +886,7 @@ do
   local ensure_installed = vim.tbl_keys(servers or {})
   vim.list_extend(ensure_installed, {
     -- You can add other tools here that you want Mason to install
+    'c_sharp'
   })
 
   require('mason-tool-installer').setup { ensure_installed = ensure_installed }
